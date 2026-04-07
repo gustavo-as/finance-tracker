@@ -1,0 +1,78 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ─── Usuário ────────────────────────────────────────────────────
+model User {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  plan         Plan      @default(FREE)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  accounts     Account[]
+}
+
+enum Plan {
+  FREE
+  PAID
+}
+
+// ─── Conta bancária ─────────────────────────────────────────────
+model Account {
+  id          String      @id @default(uuid())
+  userId      String
+  name        String
+  type        AccountType
+  region      Region
+  currency    String      @default("EUR")
+  provider    String?     // "goCardless", "wise", "revolut", "manual"
+  externalId  String?     // ID da conta no provedor externo
+  isSync      Boolean     @default(false)
+  lastSyncAt  DateTime?
+  createdAt   DateTime    @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transactions Transaction[]
+}
+
+enum AccountType {
+  CHECKING   // conta corrente
+  SAVINGS    // poupança
+  CREDIT     // cartão de crédito
+  WALLET     // carteira digital
+}
+
+enum Region {
+  BR
+  EU
+  DIGITAL
+  MANUAL
+}
+
+// ─── Transação ──────────────────────────────────────────────────
+model Transaction {
+  id          String          @id @default(uuid())
+  accountId   String
+  amount      Decimal         @db.Decimal(12, 2)
+  currency    String          @default("EUR")
+  type        TransactionType
+  category    String?
+  description String?
+  date        DateTime
+  externalId  String?         // ID original do banco (evita duplicatas no sync)
+  createdAt   DateTime        @default(now())
+
+  account Account @relation(fields: [accountId], references: [id], onDelete: Cascade)
+}
+
+enum TransactionType {
+  INCOME   // entrada
+  EXPENSE  // saída
+}
